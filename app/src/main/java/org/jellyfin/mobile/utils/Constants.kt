@@ -114,6 +114,8 @@ object Constants {
     const val DEFAULT_SEEK_TIME_MS = 10000L
     const val MAX_SKIP_TO_PREV_MS = 3000L
     const val DOUBLE_TAP_RIPPLE_DURATION_MS = 100L
+    const val DOUBLE_TAP_SEEK_TIME_MS = 30000L
+    const val DOUBLE_TAP_SEEK_RESET_TIMEOUT_MS = 2000L
     const val FULL_SWIPE_RANGE_SCREEN_RATIO = 0.66f
     const val SCREEN_BRIGHTNESS_MAX = 255
     const val HOLD_SPEEDUP_MULTIPLIER = 3f

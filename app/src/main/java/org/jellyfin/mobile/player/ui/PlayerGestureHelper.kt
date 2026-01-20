@@ -37,7 +37,14 @@ class PlayerGestureHelper(
     private val gestureIndicatorOverlayLayout: LinearLayout by playerBinding::gestureOverlayLayout
     private val gestureIndicatorOverlayImage: ImageView by playerBinding::gestureOverlayImage
     private val gestureIndicatorOverlayProgress: ProgressBar by playerBinding::gestureOverlayProgress
+    private val gestureIndicatorOverlayText: android.widget.TextView by playerBinding::gestureOverlayText
     private var isOnPressingSpeedUp = false
+
+    private var consecutiveSeekAmount = 0L
+    private var consecutiveSeekDirectionForward = true
+    private val resetConsecutiveSeekAction = Runnable {
+        consecutiveSeekAmount = 0
+    }
 
     init {
         if (appPreferences.exoPlayerRememberBrightness) {
@@ -98,6 +105,18 @@ class PlayerGestureHelper(
                 val viewCenterY = viewHeight / 2
                 val isFastForward = e.x.toInt() > viewCenterX
 
+                // Cancel previous reset runnable
+                playerView.removeCallbacks(resetConsecutiveSeekAction)
+
+                // If direction changed, reset amount
+                if (consecutiveSeekDirectionForward != isFastForward) {
+                    consecutiveSeekAmount = 0
+                }
+                consecutiveSeekDirectionForward = isFastForward
+
+                // Accumulate seek amount (30s per tap)
+                consecutiveSeekAmount += Constants.DOUBLE_TAP_SEEK_TIME_MS
+
                 // Show ripple effect
                 playerView.foreground?.apply {
                     val left = if (isFastForward) viewCenterX else 0
@@ -111,7 +130,13 @@ class PlayerGestureHelper(
                 }
 
                 // Fast-forward/rewind
-                with(fragment) { if (isFastForward) onFastForward() else onRewind() }
+                seekToConsecutiveOffset()
+
+                // Show overlay with seek amount
+                showSeekOverlay(consecutiveSeekAmount, isFastForward)
+
+                // Schedule reset of accumulation
+                playerView.postDelayed(resetConsecutiveSeekAction, Constants.DOUBLE_TAP_SEEK_RESET_TIMEOUT_MS)
 
                 // Cancel previous runnable to not hide controller while seeking
                 playerView.removeCallbacks(hidePlayerViewControllerAction)
@@ -122,6 +147,22 @@ class PlayerGestureHelper(
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (consecutiveSeekAmount > 0) {
+                    val viewWidth = playerView.measuredWidth
+                    val viewCenterX = viewWidth / 2
+                    val isFastForward = e.x.toInt() > viewCenterX
+
+                    // Only accumulate if same direction
+                    if (isFastForward == consecutiveSeekDirectionForward) {
+                        playerView.removeCallbacks(resetConsecutiveSeekAction)
+                        consecutiveSeekAmount += Constants.DOUBLE_TAP_SEEK_TIME_MS
+                        seekToConsecutiveOffset()
+                        showSeekOverlay(consecutiveSeekAmount, isFastForward)
+                        playerView.postDelayed(resetConsecutiveSeekAction, Constants.DOUBLE_TAP_SEEK_RESET_TIMEOUT_MS)
+                        return true
+                    }
+                }
+
                 playerView.apply {
                     if (!isControllerFullyVisible) showController() else hideController()
                 }
@@ -246,7 +287,7 @@ class PlayerGestureHelper(
 
     init {
         @Suppress("ClickableViewAccessibility")
-        playerView.setOnTouchListener { _, event ->
+        playerBinding.playerOverlay.setOnTouchListener { _, event ->
             if (playerView.useController) {
                 when (event.pointerCount) {
                     1 -> gestureDetector.onTouchEvent(event)
@@ -284,5 +325,26 @@ class PlayerGestureHelper(
 
     private fun updateZoomMode(enabled: Boolean) {
         playerView.resizeMode = if (enabled) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+    }
+
+    private fun seekToConsecutiveOffset() {
+        val offset = if (consecutiveSeekDirectionForward) Constants.DOUBLE_TAP_SEEK_TIME_MS else -Constants.DOUBLE_TAP_SEEK_TIME_MS
+        fragment.onSeekOffset(offset)
+    }
+
+    private fun showSeekOverlay(amount: Long, isForward: Boolean) {
+        gestureIndicatorOverlayImage.setImageResource(
+            if (isForward) R.drawable.ic_fast_forward_white_24dp else R.drawable.ic_fast_rewind_white_24dp,
+        )
+        gestureIndicatorOverlayProgress.isVisible = false
+        gestureIndicatorOverlayText.isVisible = true
+        gestureIndicatorOverlayText.text = fragment.requireContext().getString(R.string.player_seek_amount, amount / 1000)
+        gestureIndicatorOverlayLayout.isVisible = true
+
+        gestureIndicatorOverlayLayout.removeCallbacks(hideGestureIndicatorOverlayAction)
+        gestureIndicatorOverlayLayout.postDelayed(
+            hideGestureIndicatorOverlayAction,
+            Constants.DEFAULT_CENTER_OVERLAY_TIMEOUT_MS.toLong(),
+        )
     }
 }

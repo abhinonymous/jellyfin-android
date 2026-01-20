@@ -286,6 +286,11 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
 
     fun onFastForward() = viewModel.fastForward()
 
+    fun onSeekOffset(offset: Long) {
+        timber.log.Timber.d("onSeekOffset: offset=$offset")
+        viewModel.seekToOffset(offset)
+    }
+
     fun onPreviousChapter() = viewModel.previousChapter()
 
     fun onNextChapter() = viewModel.nextChapter()

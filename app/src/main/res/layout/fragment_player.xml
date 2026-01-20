@@ -46,6 +46,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="4dp"
                 tools:progress="50" />
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/gesture_overlay_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="4dp"
+                android:textColor="@android:color/white"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                tools:text="30s" />
         </LinearLayout>
 
         <ProgressBar
